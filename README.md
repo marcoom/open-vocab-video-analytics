@@ -63,7 +63,15 @@ Open <http://127.0.0.1:5000>.
 
 **Run tab:** choose `Video file` (pick or drop a file), `Sample videos` (pick one from the gallery) or `Camera`. The selected video plays in the viewer and the camera shows its live feed. Click **Process** to watch the processed result live (with FPS), **Stop** at any time, and **Download** the processed video when it ends.
 
+![Run tab](docs/media/run_ui_example.png)
+
+Processed frame:
+
+![Detection example](docs/media/detection_example.png)
+
 **Settings tab:** project name, model, variant, device, confidence threshold, image size, classes and colors, and the alarm condition. Click **Save**. Settings are locked while processing and apply to the next run.
+
+![Settings tab](docs/media/settings_ui_example.png)
 
 Alarm examples (a class is "true" when it is detected in the current frame):
 
