@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="dot"></span><span id="brand-name">{{ title }}</span></div>
+    <nav class="tabs">
+      <button class="tab active" data-tab="run">Run</button>
+      <button class="tab" data-tab="settings">Settings</button>
+    </nav>
+  </header>
+
+  <main>
+    <section id="run" class="panel active">
+      <div class="card controls">
+        <div class="segmented" id="source">
+          <button data-value="video">Video file</button>
+          <button data-value="sample" id="sample-option" hidden>Sample videos</button>
+          <button data-value="camera" id="camera-option" hidden>Camera</button>
+        </div>
+        <label id="drop" class="drop">
+          <input type="file" id="file" accept=".mp4,.avi,.mov,.mkv,.webm" hidden>
+          <span id="file-name">Choose a video or drop it here</span>
+        </label>
+        <div id="camera-pick" class="camera-pick" hidden>
+          <select id="camera"></select>
+          <button id="refresh" class="icon" title="Refresh cameras">&#x21bb;</button>
+        </div>
+        <div class="actions">
+          <button id="process" class="primary">Process</button>
+          <button id="stop">Stop</button>
+          <a id="download" class="button disabled" href="#" download>Download</a>
+        </div>
+      </div>
+      <div id="gallery" class="card gallery" hidden></div>
+      <p id="summary" class="muted"></p>
+
+      <div class="viewer">
+        <img id="stream" alt="Video feed" hidden>
+        <video id="player" controls hidden></video>
+        <p id="placeholder">Select a source and click Process</p>
+        <span id="live" class="live" hidden>Live</span>
+      </div>
+      <div id="progress" class="progress" hidden>
+        <div class="bar"><div id="bar-fill"></div></div>
+        <span id="percent">0%</span>
+        <span id="eta" class="muted"></span>
+      </div>
+      <p id="status" class="status"></p>
+    </section>
+
+    <section id="settings" class="panel">
+      <p id="locked" class="notice" hidden>Settings are locked while processing.</p>
+      <fieldset id="settings-form">
+        <div class="card">
+          <h2>General</h2>
+          <div class="grid">
+            <label><span>Project name</span><input id="title" type="text" maxlength="40" placeholder="e.g. Spills &amp; Falls"></label>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Model</h2>
+          <div class="grid">
+            <label>
+              <span>Model <span id="sam-tip" class="info" data-tip="SAM 3.1: Weights not found in models/">&#9432;</span></span>
+              <select id="model"></select>
+            </label>
+            <label><span>Variant</span><select id="variant"></select></label>
+            <div class="field">
+              <span>Device</span>
+              <div class="segmented" id="device">
+                <button data-value="cpu">CPU</button>
+                <button data-value="gpu">GPU</button>
+              </div>
+            </div>
+          </div>
+          <p id="gpu-note" class="warn" hidden>GPU not available — CPU will be used</p>
+        </div>
+
+        <div class="card">
+          <h2>Detection</h2>
+          <div class="grid">
+            <label>
+              <span>Confidence threshold <b id="conf-value"></b></span>
+              <input type="range" id="conf" min="0.05" max="0.95" step="0.05">
+            </label>
+            <label>
+              <span>Image size</span>
+              <select id="imgsz">
+                <option>320</option><option>480</option><option>640</option><option>960</option><option>1280</option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Classes &amp; alarm</h2>
+          <div id="classes"></div>
+          <button id="add-class" class="ghost">+ Add class</button>
+          <label class="alarm">
+            <span>Alarm condition
+              <span class="info" data-tip="Combine class names with and, or, not and parentheses. Example: fallen person or (liquid spill and not standing person). Leave empty to disable the alarm.">&#9432;</span>
+            </span>
+            <input id="alarm" type="text" placeholder="e.g. fallen person or liquid spill" spellcheck="false" autocomplete="off">
+          </label>
+          <div id="chips" class="chips"></div>
+          <p id="alarm-error" class="error"></p>
+        </div>
+      </fieldset>
+      <div class="savebar"><button id="save" class="primary" disabled>Save</button></div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast"></div>
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
