@@ -65,11 +65,23 @@ input[type=color] { width: 38px; height: 38px; padding: 3px; border: 1px solid v
 
 .viewer { position: relative; flex: 1; min-height: 180px; background: #0f172a; border-radius: var(--radius); overflow: hidden; display: grid; place-items: center; box-shadow: var(--shadow); }
 .viewer img, .viewer video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
-.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; padding: 14px; }
+.gallery-wrap { padding: 0; }
+.gallery-bar { display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 14px; font-size: 14px; }
+.gallery-bar img { width: 48px; height: 27px; object-fit: cover; border-radius: 4px; }
+#picked-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.small { height: 30px; padding: 0 12px; font-size: 13px; }
+/* Expanded gallery: at most ~2 rows, scrolling inside */
+.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; padding: 4px 14px 14px; max-height: min(300px, 30vh); overflow-y: auto; }
 .sample { flex-direction: column; align-items: stretch; height: auto; padding: 6px; gap: 6px; font-weight: 500; }
 .sample img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 6px; background: #0f172a; pointer-events: none; }
 .sample span { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sample.selected { border-color: var(--accent); box-shadow: 0 0 0 2px #bfdbfe; }
+.fs { position: absolute; right: 12px; bottom: 12px; background: rgba(15, 23, 42, .6); border-color: transparent; color: #fff; opacity: .7; }
+.fs:hover:not(:disabled) { background: rgba(15, 23, 42, .85); opacity: 1; }
+.viewer:fullscreen { border-radius: 0; background: #000; }
+/* Status overlay: UI only, shown in fullscreen, never part of the processed video */
+.overlay { position: absolute; left: 12px; bottom: 12px; padding: 4px 12px; border-radius: 6px; background: rgba(15, 23, 42, .75); color: #fff; font-size: 13px; font-variant-numeric: tabular-nums; }
+.viewer:not(:fullscreen) .overlay { display: none; }
 #placeholder { position: absolute; margin: 0; color: #94a3b8; }
 .live { position: absolute; top: 12px; right: 12px; padding: 2px 10px 2px 22px; border-radius: 99px; background: rgba(15, 23, 42, .75); color: #fff; font-size: 12px; font-weight: 600; }
 .live::before { content: ""; position: absolute; left: 9px; top: 50%; width: 7px; height: 7px; margin-top: -3.5px; border-radius: 50%; background: var(--danger); animation: blink 1.2s infinite; }

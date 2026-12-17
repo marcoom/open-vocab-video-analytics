@@ -37,7 +37,14 @@
           <a id="download" class="button disabled" href="#" download>Download</a>
         </div>
       </div>
-      <div id="gallery" class="card gallery" hidden></div>
+      <div id="gallery-wrap" class="card gallery-wrap" hidden>
+        <div class="gallery-bar">
+          <img id="picked-thumb" alt="" hidden>
+          <span id="picked-name"></span>
+          <button id="gallery-toggle" class="small"></button>
+        </div>
+        <div id="gallery" class="gallery"></div>
+      </div>
       <p id="summary" class="muted"></p>
 
       <div class="viewer">
@@ -45,6 +52,8 @@
         <video id="player" controls hidden></video>
         <p id="placeholder">Select a source and click Process</p>
         <span id="live" class="live" hidden>Live</span>
+        <span id="overlay" class="overlay" hidden></span>
+        <button id="fullscreen" class="icon fs" title="Fullscreen (double-click)" hidden>&#x26F6;</button>
       </div>
       <div id="progress" class="progress" hidden>
         <div class="bar"><div id="bar-fill"></div></div>

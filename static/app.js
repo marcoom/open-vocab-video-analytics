@@ -3,7 +3,7 @@ const $$ = (s) => [...document.querySelectorAll(s)];
 const VARIANTS = { n: "Nano", s: "Small", m: "Medium", l: "Large", x: "XLarge" };
 const PALETTE = ["#22c55e", "#ef4444", "#3b82f6", "#f59e0b", "#a855f7", "#14b8a6", "#ec4899", "#64748b"];
 let models = {}, cuda = false, samAvailable = false, saved = null, cfg = null;
-let source = "video", file = null, fileUrl = null, sample = null, showResult = false;
+let source = "video", file = null, fileUrl = null, sample = null, showResult = false, galleryOpen = true, overlayText = "";
 let status = "idle", output = null, pollTimer = null;
 const BLANK = "data:image/gif;base64,R0lGODlhAQABAAAAACw=";  // replacing a src closes its stream
 
@@ -41,8 +41,18 @@ function renderSource() {
   setSegmented($("#source"), source);
   $("#drop").hidden = source !== "video";
   $("#camera-pick").hidden = source !== "camera";
-  $("#gallery").hidden = source !== "sample";
+  $("#gallery-wrap").hidden = source !== "sample";
+  renderGallery();
   renderControls();
+}
+
+// The gallery collapses to a one-line bar showing the chosen sample, leaving more room for the video.
+function renderGallery() {
+  $("#gallery").hidden = !galleryOpen;
+  $("#gallery-toggle").textContent = galleryOpen ? "Hide gallery" : "Show gallery";
+  $("#picked-name").textContent = sample || "Choose a sample video";
+  $("#picked-thumb").hidden = !sample;
+  if (sample) setSrc($("#picked-thumb"), `/thumb/${encodeURIComponent(sample)}`);
 }
 
 function setSrc(el, url) {
@@ -65,6 +75,9 @@ function renderViewer() {
   else player.pause();
   img.hidden = mode !== "result" && mode !== "preview";
   player.hidden = mode !== "player";
+  $("#fullscreen").hidden = img.hidden;
+  $("#overlay").hidden = mode !== "result" || !overlayText;
+  $("#overlay").textContent = overlayText;
   $("#placeholder").hidden = mode !== "empty" && status !== "loading";
   $("#placeholder").textContent = status === "loading" ? "Loading model…" : "Select a source and click Process";
 }
@@ -111,6 +124,8 @@ function renderStatus(s) {
     finished: "Finished", stopped: "Stopped", error: s.error }[status];
   $("#status").textContent = text + (s.gpu_fallback && busy() ? " · GPU not available — running on CPU" : "");
   $("#status").classList.toggle("error", status === "error");
+  const progress = video && status === "running" && s.progress != null ? [`${Math.round(s.progress * 100)}%`, `ETA ${fmt(s.eta)}`] : [];
+  overlayText = [text, ...progress].filter(Boolean).join(" · ");
   renderViewer();
   renderControls();
 }
@@ -172,15 +187,27 @@ function pickFile(f) {
 
 $("#source").onclick = (e) => {
   const b = e.target.closest("button");
-  if (b) select(() => (source = b.dataset.value));
+  if (!b) return;
+  if (b.dataset.value === "sample" && source !== "sample") galleryOpen = !sample;
+  select(() => (source = b.dataset.value));
 };
+$("#gallery-toggle").onclick = () => { galleryOpen = !galleryOpen; renderGallery(); };
 $("#gallery").onclick = (e) => {
   const b = e.target.closest(".sample");
   if (!b) return;
+  galleryOpen = false;
   select(() => (sample = b.dataset.name));
   $$(".sample").forEach((el) => el.classList.toggle("selected", el === b));
 };
 $("#camera").onchange = () => select(() => {});
+const toggleFullscreen = () => document.fullscreenElement
+  ? document.exitFullscreen() : $(".viewer").requestFullscreen().catch(() => {});
+$("#fullscreen").onclick = toggleFullscreen;
+$(".viewer").ondblclick = () => { if (!$("#stream").hidden) toggleFullscreen(); };
+document.onfullscreenchange = () => {
+  $("#fullscreen").innerHTML = document.fullscreenElement ? "&#x2715;" : "&#x26F6;";
+  $("#fullscreen").title = document.fullscreenElement ? "Exit fullscreen (Esc)" : "Fullscreen (double-click)";
+};
 $("#player").onerror = () => {
   if (!$("#player").getAttribute("src")) return;
   $("#placeholder").textContent = "This format can't be played in the browser, but it can be processed.";
