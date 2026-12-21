@@ -4,6 +4,7 @@ const VARIANTS = { n: "Nano", s: "Small", m: "Medium", l: "Large", x: "XLarge" }
 const PALETTE = ["#22c55e", "#ef4444", "#3b82f6", "#f59e0b", "#a855f7", "#14b8a6", "#ec4899", "#64748b"];
 let models = {}, cuda = false, samAvailable = false, saved = null, cfg = null;
 let source = "video", file = null, fileUrl = null, sample = null, showResult = false, galleryOpen = true, overlayText = "";
+let folder = null, folderVideos = [], jobSource = null;
 let status = "idle", output = null, pollTimer = null;
 const BLANK = "data:image/gif;base64,R0lGODlhAQABAAAAACw=";  // replacing a src closes its stream
 
@@ -41,6 +42,7 @@ function renderSource() {
   setSegmented($("#source"), source);
   $("#drop").hidden = source !== "video";
   $("#camera-pick").hidden = source !== "camera";
+  $("#folder-pick").hidden = source !== "folder";
   $("#gallery-wrap").hidden = source !== "sample";
   renderGallery();
   renderControls();
@@ -83,13 +85,13 @@ function renderViewer() {
 }
 
 function renderControls() {
-  const ready = { video: !!file, sample: !!sample, camera: $("#camera").value !== "" }[source];
+  const ready = { video: !!file, sample: !!sample, camera: $("#camera").value !== "", folder: folderVideos.length > 0 }[source];
   $("#process").disabled = busy() || !ready;
   $("#stop").disabled = !busy();
-  const canDownload = !busy() && !!output;
+  const canDownload = !busy() && !!output && jobSource !== "batch";  // batch results stay in outputs/
   $("#download").classList.toggle("disabled", !canDownload);
   $("#download").href = canDownload ? `/download/${encodeURIComponent(output)}` : "#";
-  [...$$("#source button, .sample"), $("#file"), $("#camera"), $("#refresh")].forEach((el) => (el.disabled = busy()));
+  [...$$("#source button, .sample"), $("#file"), $("#camera"), $("#refresh"), $("#choose-folder")].forEach((el) => (el.disabled = busy()));
   $("#drop").classList.toggle("disabled", busy());
   $("#settings-form").disabled = busy();
   $("#locked").hidden = !busy();
@@ -98,6 +100,13 @@ function renderControls() {
 
 function renderTitle() {
   $("#brand-name").textContent = document.title = saved.title;
+}
+
+// The batch source only exists when batch mode is enabled (and saved) in Settings.
+function renderBatchOption() {
+  $("#folder-option").hidden = !saved.batch;
+  if (!saved.batch && source === "folder") source = "video";
+  renderSource();
 }
 
 function renderSummary() {
@@ -110,7 +119,8 @@ function renderSummary() {
 function renderStatus(s) {
   status = s.status;
   output = s.output;
-  const video = s.source === "video";
+  jobSource = s.source;
+  const video = s.source === "video" || s.source === "batch", b = s.batch;
   $("#progress").hidden = !video || status === "idle";
   $("#live").hidden = !(s.source === "camera" && busy());
   if (video && s.progress != null) {
@@ -120,8 +130,11 @@ function renderStatus(s) {
     $("#eta").textContent = busy() ? `ETA ${fmt(s.eta)}` : "";
   }
   const device = s.device === "cpu" ? "CPU" : "GPU";
-  const text = { idle: "", loading: "Loading model…", running: `Processing on ${device}` + (s.fps ? ` · ${s.fps.toFixed(1)} FPS` : ""),
-    finished: "Finished", stopped: "Stopped", error: s.error }[status];
+  const current = b && busy() ? `Video ${b.index} of ${b.count} · ${b.name} · ` : "";
+  const result = b ? ` · ${b.saved} video${b.saved === 1 ? "" : "s"} saved to outputs/`
+    + (b.failed.length ? ` · ${b.failed.length} failed: ${b.failed.join(", ")}` : "") : "";
+  const text = { idle: "", loading: "Loading model…", running: current + `Processing on ${device}` + (s.fps ? ` · ${s.fps.toFixed(1)} FPS` : ""),
+    finished: "Finished" + result, stopped: "Stopped" + result, error: s.error + result }[status];
   $("#status").textContent = text + (s.gpu_fallback && busy() ? " · GPU not available — running on CPU" : "");
   $("#status").classList.toggle("error", status === "error");
   const progress = video && status === "running" && s.progress != null ? [`${Math.round(s.progress * 100)}%`, `ETA ${fmt(s.eta)}`] : [];
@@ -225,6 +238,7 @@ $("#process").onclick = async () => {
   if (source === "video") body.append("file", file);
   if (source === "sample") body.append("name", sample);
   if (source === "camera") body.append("camera", $("#camera").value);
+  if (source === "folder") body.append("folder", folder);
   renderStatus({ status: "loading", source, progress: 0, output: null });
   try {
     await api("/api/start", { method: "POST", body });
@@ -238,6 +252,7 @@ $("#process").onclick = async () => {
 // ---------- Settings tab ----------
 function renderSettings() {
   $("#title").value = cfg.title;
+  $("#batch").checked = cfg.batch;
   $("#model").innerHTML = Object.entries(models).map(([key, m]) =>
     `<option value="${key}" ${key === "sam" && !samAvailable ? "disabled" : ""}>${m.label}</option>`).join("");
   $("#model").value = cfg.model;
@@ -292,6 +307,26 @@ $("#model").onchange = (e) => {
   renderSettings();
 };
 $("#title").oninput = (e) => { cfg.title = e.target.value; renderControls(); };
+$("#batch").onchange = (e) => { cfg.batch = e.target.checked; renderControls(); };
+$("#choose-folder").onclick = async () => {
+  const button = $("#choose-folder");
+  button.disabled = true;
+  button.textContent = "Waiting for dialog…";  // the native dialog opens on this computer, maybe behind the browser
+  try {
+    const r = await api("/api/pick-folder", { method: "POST" });
+    if (r.folder) select(() => {
+      folder = r.folder;
+      folderVideos = r.videos;
+      const n = r.videos.length;
+      $("#folder-info").textContent = `${n ? `${n} video${n === 1 ? "" : "s"} found` : "No videos found"} · ${folder}`;
+      $("#folder-info").title = r.videos.join("\n");
+    });
+  } catch (e) {
+    toast(e.message, true);
+  }
+  button.textContent = "Choose folder…";
+  renderControls();
+};
 $("#variant").onchange = (e) => { cfg.variant = e.target.value; renderControls(); };
 $("#device").onclick = (e) => {
   const b = e.target.closest("button");
@@ -364,6 +399,7 @@ $("#save").onclick = async () => {
     renderSettings();
     renderSummary();
     renderTitle();
+    renderBatchOption();
     toast("Saved");
   } catch (e) {
     if (e.field === "alarm") $("#alarm-error").textContent = e.message;
@@ -380,7 +416,7 @@ $("#save").onclick = async () => {
   cfg = structuredClone(saved);
   renderSettings();
   renderSummary();
-  renderSource();
+  renderBatchOption();
   renderStatus(await api("/api/status"));
   if (busy()) watchJob();
   loadSamples();

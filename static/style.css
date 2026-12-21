@@ -60,6 +60,11 @@ input[type=color] { width: 38px; height: 38px; padding: 3px; border: 1px solid v
 .drop:hover, .drop.over { border-color: var(--accent); color: var(--accent); background: #eff6ff; }
 .drop.disabled { opacity: .5; pointer-events: none; }
 .camera-pick { flex: 1; min-width: 220px; display: flex; gap: 8px; }
+.folder-pick { flex: 1; min-width: 220px; display: flex; align-items: center; gap: 10px; }
+#choose-folder { flex-shrink: 0; white-space: nowrap; }
+#folder-info { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+label.check { flex-direction: row; align-items: center; height: 38px; gap: 8px; font-size: 14px; font-weight: 500; color: var(--text); cursor: pointer; }
+label.check input { width: 16px; height: 16px; accent-color: var(--accent); }
 .actions { display: flex; gap: 8px; margin-left: auto; }
 #summary { margin: 0 0 14px 2px; }
 

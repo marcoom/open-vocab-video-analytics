@@ -1,18 +1,19 @@
 {
   "title": "Spills & Falls",
   "model": "yoloe",
-  "variant": "s",
+  "variant": "n",
   "device": "cpu",
   "conf": 0.1,
   "iou": 0.7,
   "imgsz": 640,
+  "batch": true,
   "classes": [
     {
       "name": "fallen person",
       "color": "#f73b3b"
     },
     {
-      "name": "upright person",
+      "name": "standing person",
       "color": "#34c421"
     },
     {
