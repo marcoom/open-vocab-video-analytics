@@ -69,7 +69,7 @@ Processed frame:
 
 ![Detection example](docs/media/detection_example.png)
 
-**Settings tab:** project name, model, variant, device, confidence threshold, image size, classes and colors, and the alarm condition. Click **Save**. Settings are locked while processing and apply to the next run.
+**Settings tab:** project name, model, variant, device, confidence threshold, overlap (IoU) threshold, image size, classes and colors, and the alarm condition. Class order is priority: when boxes of different classes overlap above the IoU threshold, only the class higher in the list is kept (drag to reorder). Click **Save**. Settings are locked while processing and apply to the next run.
 
 ![Settings tab](docs/media/settings_ui_example.png)
 

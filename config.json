@@ -1,0 +1,24 @@
+{
+  "title": "Spills & Falls",
+  "model": "yoloe",
+  "variant": "s",
+  "device": "cpu",
+  "conf": 0.1,
+  "iou": 0.7,
+  "imgsz": 640,
+  "classes": [
+    {
+      "name": "fallen person",
+      "color": "#f73b3b"
+    },
+    {
+      "name": "upright person",
+      "color": "#34c421"
+    },
+    {
+      "name": "liquid spill on the floor",
+      "color": "#3b82f6"
+    }
+  ],
+  "alarm": "fallen person or liquid spill on the floor"
+}

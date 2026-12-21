@@ -251,6 +251,8 @@ function renderSettings() {
   $("#gpu-note").hidden = !(cfg.device === "gpu" && !cuda);
   $("#conf").value = cfg.conf;
   $("#conf-value").textContent = (+cfg.conf).toFixed(2);
+  $("#iou").value = cfg.iou;
+  $("#iou-value").textContent = (+cfg.iou).toFixed(2);
   $("#imgsz").value = cfg.imgsz;
   $("#alarm").value = cfg.alarm;
   renderClasses();
@@ -259,6 +261,7 @@ function renderSettings() {
 function renderClasses() {
   $("#classes").innerHTML = cfg.classes.map((c, i) => `
     <div class="class-row" data-i="${i}">
+      <span class="handle" title="Drag to reorder">&#x22EE;&#x22EE;</span>
       <input type="color" value="${c.color}" data-key="color" title="Box color">
       <input type="text" value="${esc(c.name)}" data-key="name" placeholder="e.g. fallen person" maxlength="40">
       <button class="icon remove" title="Remove class" ${cfg.classes.length === 1 ? "disabled" : ""}>&times;</button>
@@ -294,6 +297,11 @@ $("#device").onclick = (e) => {
   const b = e.target.closest("button");
   if (b) { cfg.device = b.dataset.value; renderSettings(); }
 };
+$("#iou").oninput = (e) => {
+  cfg.iou = +e.target.value;
+  $("#iou-value").textContent = cfg.iou.toFixed(2);
+  renderControls();
+};
 $("#conf").oninput = (e) => {
   cfg.conf = +e.target.value;
   $("#conf-value").textContent = cfg.conf.toFixed(2);
@@ -311,6 +319,35 @@ $("#classes").onclick = (e) => {
   cfg.classes.splice(e.target.closest(".class-row").dataset.i, 1);
   renderClasses();
 };
+// Drag & drop reordering: only the handle starts a drag, so the inputs stay editable.
+let dragFrom = null;
+$("#classes").onpointerdown = (e) => {
+  const row = e.target.closest(".class-row");
+  if (row) row.draggable = !!e.target.closest(".handle") && !busy();
+};
+$("#classes").ondragstart = (e) => {
+  dragFrom = +e.target.closest(".class-row").dataset.i;
+  e.target.classList.add("dragging");
+  e.dataTransfer.effectAllowed = "move";
+};
+$("#classes").ondragover = (e) => {
+  const row = e.target.closest(".class-row");
+  if (dragFrom === null || !row) return;
+  e.preventDefault();
+  $$(".class-row").forEach((r) => {  // line above when moving up, below when moving down
+    r.classList.toggle("over-up", r === row && +r.dataset.i < dragFrom);
+    r.classList.toggle("over-down", r === row && +r.dataset.i > dragFrom);
+  });
+};
+$("#classes").ondrop = (e) => {
+  const row = e.target.closest(".class-row");
+  if (dragFrom === null || !row) return;
+  e.preventDefault();
+  cfg.classes.splice(+row.dataset.i, 0, ...cfg.classes.splice(dragFrom, 1));
+  dragFrom = null;
+  renderClasses();
+};
+$("#classes").ondragend = () => { dragFrom = null; renderClasses(); };
 $("#add-class").onclick = () => {
   cfg.classes.push({ name: "", color: PALETTE[cfg.classes.length % PALETTE.length] });
   renderClasses();

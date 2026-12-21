@@ -30,7 +30,7 @@ MODELS = {
 }
 DEFAULT_CONFIG = {
     "title": "Spills & Falls",
-    "model": "yoloe", "variant": "s", "device": "cpu", "conf": 0.25, "imgsz": 640,
+    "model": "yoloe", "variant": "s", "device": "cpu", "conf": 0.25, "iou": 0.7, "imgsz": 640,
     "classes": [
         {"name": "standing person", "color": "#22c55e"},
         {"name": "fallen person", "color": "#ef4444"},
@@ -98,8 +98,9 @@ def validate(c: dict, check_sam: bool = True) -> dict:
     if model == "sam" and check_sam and not sam_available():
         raise ValueError("SAM 3.1 weights not found in models/")
     conf, imgsz = round(float(c.get("conf")), 2), int(c.get("imgsz"))
-    if c.get("device") not in ("cpu", "gpu") or not 0.05 <= conf <= 0.95 or imgsz not in IMG_SIZES:
-        raise ValueError("Invalid device, confidence or image size")
+    iou = round(float(c.get("iou", DEFAULT_CONFIG["iou"])), 2)  # optional in older config files
+    if c.get("device") not in ("cpu", "gpu") or not 0.05 <= conf <= 0.95 or imgsz not in IMG_SIZES or not 0 <= iou <= 1:
+        raise ValueError("Invalid device, confidence, overlap threshold or image size")
     classes = []
     for item in c.get("classes") or []:
         name, color = " ".join(str(item.get("name", "")).split()), str(item.get("color", "")).lower()
@@ -115,7 +116,7 @@ def validate(c: dict, check_sam: bool = True) -> dict:
         raise ValueError("Define between 1 and 20 classes with unique names")
     alarm = " ".join(str(c.get("alarm", "")).split())
     compile_alarm(alarm, names)
-    return {"title": title, "model": model, "variant": variant, "device": c["device"], "conf": conf, "imgsz": imgsz,
+    return {"title": title, "model": model, "variant": variant, "device": c["device"], "conf": conf, "iou": iou, "imgsz": imgsz,
             "classes": classes, "alarm": alarm}
 
 
@@ -151,12 +152,33 @@ def load_model(cfg: dict, device: str):
     return lambda img: model.predict(img, conf=cfg["conf"], imgsz=cfg["imgsz"], device=device, verbose=False)[0].boxes
 
 
-def draw_detections(img, boxes, classes: list[dict]) -> set[int]:
+def box_iou(a: list[float], b: list[float]) -> float:
+    inter = max(0, min(a[2], b[2]) - max(a[0], b[0])) * max(0, min(a[3], b[3]) - max(a[1], b[1]))
+    union = (a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - inter
+    return inter / union if union > 0 else 0.0
+
+
+def filter_overlaps(boxes, threshold: float) -> list[tuple]:
+    """Treat boxes of different classes with IoU above the threshold as one object.
+
+    The class higher in the settings list wins (lower index), then the higher confidence.
+    Same-class overlaps are left to the model's own NMS. A threshold of 1 disables the filter.
+    """
+    detections = sorted(zip(boxes.xyxy.tolist(), boxes.cls.int().tolist(), boxes.conf.tolist()), key=lambda d: (d[1], -d[2]))
+    kept = []
+    for box, k, conf in detections:
+        if all(k == k2 or box_iou(box, b2) <= threshold for b2, k2, _ in kept):
+            kept.append((box, k, conf))
+    return kept
+
+
+def draw_detections(img, detections: list[tuple], classes: list[dict]) -> set[int]:
     """Draw boxes with 'name conf' labels; return the indices of the detected classes."""
     s = min(img.shape[:2])
     thickness, scale = max(2, round(s / 300)), max(0.5, s / 1000)
     found = set()
-    for (x1, y1, x2, y2), k, conf in zip(boxes.xyxy.int().tolist(), boxes.cls.int().tolist(), boxes.conf.tolist()):
+    for box, k, conf in detections:
+        x1, y1, x2, y2 = map(int, box)
         if k >= len(classes):
             continue
         found.add(k)
@@ -250,7 +272,7 @@ def run_job(cfg: dict, source: str, target, out_path: Path) -> None:
                 if source == "camera":
                     raise RuntimeError(f"Could not read from Camera {target}")
                 break
-            found = draw_detections(img, infer(img), cfg["classes"])
+            found = draw_detections(img, filter_overlaps(infer(img), cfg["iou"]), cfg["classes"])  # alarm uses the filtered boxes
             on = bool(alarm and eval(alarm, {"__builtins__": {}}, {f"c{k}": k in found for k in range(len(cfg["classes"]))}))
             if on:
                 draw_alarm(img)

@@ -4,7 +4,7 @@
 
 | Field | Value |
 |---|---|
-| Version | 1.4 (generic project, configurable project name) |
+| Version | 1.5 (cross-class overlap filter by IoU, class priority by list order, drag & drop) |
 | Date | 2026-12-15 |
 | Status | Ready for implementation |
 | Language of the app UI | English |
@@ -75,10 +75,10 @@ The application is **not tied to a single use case**: what it detects, which sit
 
 | File | Max lines |
 |---|---|
-| `app.py` | 380 |
-| `templates/index.html` | 120 |
-| `static/app.js` | 300 |
-| `static/style.css` | 120 |
+| `app.py` | 400 |
+| `templates/index.html` | 135 |
+| `static/app.js` | 370 |
+| `static/style.css` | 125 |
 
 These are ceilings, not targets: less is better as long as readability is kept.
 
@@ -249,6 +249,7 @@ Created with these defaults if missing; if unreadable/invalid it is overwritten 
   "variant": "s",
   "device": "cpu",
   "conf": 0.25,
+  "iou": 0.7,
   "imgsz": 640,
   "classes": [
     {"name": "standing person", "color": "#22c55e"},
@@ -268,6 +269,7 @@ Created with these defaults if missing; if unreadable/invalid it is overwritten 
 | `variant` | Key of the chosen model's `variants` (for `sam`: `default`) |
 | `device` | `cpu` or `gpu` |
 | `conf` | Float in `[0.05, 0.95]` |
+| `iou` | Overlap (IoU) threshold, float in `[0, 1]`. **Optional when reading** an existing `config.json` (missing → `0.7`) |
 | `imgsz` | One of `320, 480, 640, 960, 1280` |
 | `classes` | 1 to 20 items; `name` trimmed, non-empty, ≤ 40 chars, unique (case-insensitive), must **not** contain `(`, `)` or the whole words `and`, `or`, `not`; `color` matches `#RRGGBB` |
 | `alarm` | Empty string (= alarm disabled) or a valid expression per §8 that references only configured classes |
@@ -282,7 +284,7 @@ Config changes are **rejected with 409 while a job is running**, and the Setting
 
 ### 8.1 Semantics
 
-- Each configured class name is a boolean that is **true when at least one detection of that class exists in the current frame** (detections already filtered by the confidence threshold).
+- Each configured class name is a boolean that is **true when at least one detection of that class exists in the current frame** (detections already filtered by the confidence threshold **and by the overlap filter of §8.4**).
 - Operators: `and`, `or`, `not` (case-insensitive) and parentheses `( )`. Standard precedence: `not` > `and` > `or`.
 - Class names are matched case-insensitively and may contain spaces (`fallen person`).
 - Empty expression → alarm never triggers.
@@ -308,6 +310,25 @@ The same function is used by `POST /api/config` validation (steps 1–3) and by 
 - **Validation on Save** (server side): if invalid, a red message appears directly below the input and the config is not saved.
 - If a class referenced by the alarm is deleted or renamed, the expression becomes invalid and Save shows the error (the expression is not rewritten automatically).
 
+### 8.4 Cross-class overlap filter (IoU) and class priority
+
+**Problem.** Open-vocabulary models score every text prompt independently, so one object can be boxed several times under different classes, e.g. a fallen person detected both as `fallen person` and as `standing person` (or as `person`, which is not mutually exclusive with `fallen person`). The result is duplicated, contradictory boxes and a wrong alarm.
+
+**Rule.** After inference and before drawing and evaluating the alarm, boxes of **different classes** whose IoU (intersection over union) is **greater than** the configured threshold are treated as **the same object**, and only one is kept:
+
+- **The class higher in the Settings list wins** (list order = priority, top first), even if the other box has a higher confidence. The kept box keeps its own coordinates and confidence.
+- Ties within the same class are ordered by confidence.
+- Boxes of the **same class** are never merged here (the model's own NMS handles them).
+- Threshold `1` disables the filter (IoU can never exceed 1). Threshold `0` merges any pair that overlaps at all (touching boxes, IoU = 0, are kept apart). Default `0.7`.
+- Pure IoU is used (not intersection over the smaller box), so a small object inside a large one of another class (e.g. a person standing on a spill) is not merged.
+
+**Algorithm** (greedy, a few lines, no extra dependency):
+
+1. Sort detections by `(class index, -confidence)`.
+2. Keep a detection if, for every already kept detection of another class, `IoU <= threshold`.
+
+The alarm (§8.1) is evaluated on the kept detections only.
+
 ---
 
 ## 9. Processing pipeline
@@ -324,8 +345,8 @@ Per job:
 3. Open the source (§6). Read `fps` and `total_frames` (video only).
 4. Loop until end of video or Stop:
    1. Read frame (BGR).
-   2. Run inference → boxes.
-   3. Draw boxes and labels (§9.2).
+   2. Run inference → boxes, then apply the cross-class overlap filter (§8.4).
+   3. Draw the kept boxes and labels (§9.2).
    4. Evaluate alarm; if true draw the banner (§9.3).
    5. Write the frame to the `cv2.VideoWriter`.
    6. JPEG-encode (`cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 80])`) and store as the latest frame for the stream.
@@ -478,11 +499,14 @@ Organized in four cards with a single **Save** button at the bottom (sticky). Sa
 **Card 3 — Detection**
 
 - **Confidence threshold**: range slider 0.05–0.95, step 0.05, with the value displayed next to it.
+- **Overlap (IoU) threshold**: range slider 0–1, step 0.05, value displayed next to it, with an ⓘ tooltip: *Boxes of different classes that overlap more than this (intersection over union) are treated as the same object, and the class higher in the list wins. 1 disables the filter.*
 - **Image size**: select `320`, `480`, `640`, `960`, `1280`. **Disabled when SAM 3.1 is selected.**
 
 **Card 4 — Classes & alarm**
 
-- **Classes** list, one row per class: text input (name, placeholder `e.g. fallen person`), native color picker (`<input type="color">`), and a delete (×) button (disabled when only one class remains).
+- Muted hint under the card title: *Drag to reorder. When boxes of different classes overlap, the class higher in the list wins.*
+- **Classes** list, one row per class, **in priority order**: a drag handle (⋮⋮), text input (name, placeholder `e.g. fallen person`), native color picker (`<input type="color">`), and a delete (×) button (disabled when only one class remains).
+- **Drag & drop reordering** with native HTML5 drag and drop: only the handle starts a drag (the row becomes `draggable` on pointer-down on the handle), so text inputs stay editable and selectable. While dragging, the source row is dimmed and an accent line shows where it will land (above when moving up, below when moving down). Disabled while processing. The new order is saved with **Save** like any other change; the alarm expression is unaffected because it refers to classes by name.
 - **+ Add class** button below the list (new row gets a color from a small built-in palette, cycling).
 - **Alarm condition**: text input with the ⓘ tooltip, clickable class chips and inline validation error as specified in §8.3.
 
@@ -579,6 +603,10 @@ clip @ git+https://github.com/ultralytics/CLIP.git
 - [ ] With the defaults, a frame with a fallen person or a liquid spill shows the red `ALARM` band; a frame with only standing people does not.
 - [ ] The band is present in the downloaded video on exactly the frames where the condition held.
 - [ ] Expressions with `and`, `or`, `not` and nested parentheses evaluate correctly; invalid expressions or unknown classes are rejected on Save with an inline message.
+- [ ] Two boxes of different classes on the same object with IoU above the threshold produce a single box with the class that is higher in the list; with threshold `1` both are drawn.
+- [ ] Boxes of the same class are never merged by the overlap filter.
+- [ ] The alarm only considers the boxes that survive the overlap filter.
+- [ ] Classes can be reordered by dragging the handle; the order persists after Save and a restart; an existing `config.json` without `iou` loads with `0.7`.
 
 **Settings**
 - [ ] Variants are listed from smallest to largest (Nano, Small, Medium, Large, XLarge).
