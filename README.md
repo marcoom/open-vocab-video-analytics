@@ -9,6 +9,7 @@ Generic real-time video analytics web app. It processes a **video file** or a **
 - A gallery of sample videos (`sample_videos/` folder) to pick inputs from.
 - Live view of the processed video with FPS, progress and ETA for video files, downloadable result.
 - CPU or GPU, with automatic fallback to CPU.
+- Optional batch mode (developer tool) to process every video of a folder.
 
 ### Example use case: Spills & Falls
 
@@ -69,7 +70,7 @@ Processed frame:
 
 ![Detection example](docs/media/detection_example.png)
 
-**Settings tab:** project name, model, variant, device, confidence threshold, image size, classes and colors, and the alarm condition. Click **Save**. Settings are locked while processing and apply to the next run.
+**Settings tab:** project name, model, variant, device, confidence threshold, overlap (IoU) threshold, image size, classes and colors, and the alarm condition. Class order is priority: when boxes of different classes overlap above the IoU threshold, only the class higher in the list is kept (drag to reorder). **Enable batch mode** (off by default) adds a `Folder (batch)` source: **Choose folder…** opens the system folder dialog and every video in that folder (first level) is processed with the current settings and saved to `outputs/`. Click **Save**. Settings are locked while processing and apply to the next run.
 
 ![Settings tab](docs/media/settings_ui_example.png)
 
@@ -88,7 +89,7 @@ Leave the alarm empty to disable it.
 | Folder | Content |
 |---|---|
 | `models/` | All weights and text encoders, downloaded on first use |
-| `outputs/` | Processed videos: `<name>_processed_<YYYYMMDD_HHMMSS>.mp4` |
+| `outputs/` | Processed videos: `<name>_processed_<model>_conf<NN>.mp4`, e.g. `aisle_processed_yoloe-26s_conf25.mp4` (same input, model and confidence overwrites the previous file) |
 | `uploads/` | Temporary uploaded videos, deleted after each run |
 | `sample_videos/` | Your sample videos (`.mp4`, `.avi`, `.mov`, `.mkv`, `.webm`), shown as a gallery in the Run tab. They are never deleted |
 
@@ -101,3 +102,4 @@ Leave the alarm empty to disable it.
 - Cameras are listed as `Camera 0`, `Camera 1`… (OpenCV does not expose device names). The Camera option is hidden when no camera is found.
 - The output MP4 uses the `mp4v` codec: play it with VLC or the Windows player.
 - The in-page player only plays formats the browser supports (H.264 MP4, WebM). Other formats show a notice but can still be processed. Gallery thumbnails work for every format.
+- Batch mode's folder dialog uses `tkinter` (included with Python on Windows and with uv). On Linux you may need `sudo apt install python3-tk`. It only works when the browser runs on the same computer as the app.

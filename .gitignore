@@ -3,4 +3,3 @@ __pycache__/
 models/
 outputs/
 uploads/
-config.json

@@ -22,6 +22,7 @@
           <button data-value="video">Video file</button>
           <button data-value="sample" id="sample-option" hidden>Sample videos</button>
           <button data-value="camera" id="camera-option" hidden>Camera</button>
+          <button data-value="folder" id="folder-option" hidden>Folder (batch)</button>
         </div>
         <label id="drop" class="drop">
           <input type="file" id="file" accept=".mp4,.avi,.mov,.mkv,.webm" hidden>
@@ -30,6 +31,10 @@
         <div id="camera-pick" class="camera-pick" hidden>
           <select id="camera"></select>
           <button id="refresh" class="icon" title="Refresh cameras">&#x21bb;</button>
+        </div>
+        <div id="folder-pick" class="folder-pick" hidden>
+          <button id="choose-folder">Choose folder…</button>
+          <span id="folder-info" class="muted">No folder selected</span>
         </div>
         <div class="actions">
           <button id="process" class="primary">Process</button>
@@ -70,6 +75,12 @@
           <h2>General</h2>
           <div class="grid">
             <label><span>Project name</span><input id="title" type="text" maxlength="40" placeholder="e.g. Spills &amp; Falls"></label>
+            <div class="field">
+              <span>Developer tools</span>
+              <label class="check"><input type="checkbox" id="batch"> Enable batch mode
+                <span class="info" data-tip="Adds a 'Folder (batch)' source to the Run tab: every video in a folder (first level only) is processed with the current settings and saved to outputs/.">&#9432;</span>
+              </label>
+            </div>
           </div>
         </div>
 
@@ -100,6 +111,12 @@
               <input type="range" id="conf" min="0.05" max="0.95" step="0.05">
             </label>
             <label>
+              <span>Overlap (IoU) threshold <b id="iou-value"></b>
+                <span class="info" data-tip="Boxes of different classes that overlap more than this (intersection over union) are treated as the same object, and the class higher in the list wins. 1 disables the filter.">&#9432;</span>
+              </span>
+              <input type="range" id="iou" min="0" max="1" step="0.05">
+            </label>
+            <label>
               <span>Image size</span>
               <select id="imgsz">
                 <option>320</option><option>480</option><option>640</option><option>960</option><option>1280</option>
@@ -110,6 +127,7 @@
 
         <div class="card">
           <h2>Classes &amp; alarm</h2>
+          <p class="hint">Drag to reorder. When boxes of different classes overlap, the class higher in the list wins.</p>
           <div id="classes"></div>
           <button id="add-class" class="ghost">+ Add class</button>
           <label class="alarm">
