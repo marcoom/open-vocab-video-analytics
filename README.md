@@ -11,9 +11,9 @@ Generic real-time video analytics web app. It processes a **video file** or a **
 - CPU or GPU, with automatic fallback to CPU.
 - Optional batch mode (developer tool) to process every video of a folder.
 
-### Example use case: Spills & Falls
+### Example use case: Slips & Falls
 
-The app ships configured for this example: it marks `standing person` (green), `fallen person` (red) and `liquid spill` (blue), and raises the alarm on `fallen person or liquid spill`.
+The app ships configured for this example: it marks `standing person` (green) and `fallen person` (red), and raises the alarm on `fallen person`.
 
 To use it for something else, open **Settings** and change the project name, the classes and the alarm. For example, *PPE Compliance* with `person with helmet`, `person without helmet` and alarm `person without helmet`. No code changes are needed.
 
